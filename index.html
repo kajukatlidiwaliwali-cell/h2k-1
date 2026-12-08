@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Swachh - Collection Route Planner</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f7fa;color:#1a1a1a;line-height:1.4}
+header{background:#2e7d32;color:#fff;padding:16px 20px}header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;font-size:.9rem;opacity:.9}
+main{max-width:880px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.note{font-size:.85rem;background:#fff8e1;border-left:4px solid #f0b400;padding:8px 12px;border-radius:4px}
+button{background:#2e7d32;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:.95rem}
+ol{padding-left:20px}svg{width:100%;background:#eef3f8;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+<h1>Collection Route Planner</h1>
+<p>Project Swachh - a shorter path for a garbage truck</p>
+</header>
+<main>
+<div class="card note"><strong>Sample stops.</strong> The stop names and map positions are made up. Distances are straight-line on the map, so real road distances will be longer.</div>
+
+<div class="card">
+<p><button id="go">Plan a shorter route</button> <button id="reset">Show listed order</button></p>
+<p id="stats"></p>
+<svg id="map" viewBox="0 0 400 300" role="img" aria-label="Map of sample stops"></svg>
+<h3>Stop order</h3>
+<ol id="order"></ol>
+</div>
+<div class="card">
+<p>The planner starts at the depot and always goes to the nearest stop not yet visited (a simple greedy method). It is quick and often close to the best order, but not always the best.</p>
+</div>
+</main>
+<script>
+const depot = {name:'Depot (start)', x:200, y:150};
+const stops = [
+  {name:'Stop 1 - Market', x:60, y:60}, {name:'Stop 2 - Colony A', x:340, y:40},
+  {name:'Stop 3 - Bus stand', x:300, y:120}, {name:'Stop 4 - Lane 7', x:90, y:200},
+  {name:'Stop 5 - School road', x:360, y:250}, {name:'Stop 6 - Park gate', x:150, y:270},
+  {name:'Stop 7 - Colony B', x:260, y:270}, {name:'Stop 8 - Ward edge', x:30, y:120}
+];
+
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y) / 20; // 20 map units = 1 km (sample scale)
+let route = stops.slice();
+let optimised = false;
+
+function length(list){
+  let d = 0, prev = depot;
+  for (const s of list){ d += dist(prev, s); prev = s; }
+  return d + dist(prev, depot);
+}
+
+function nearestOrder(){
+  const left = stops.slice(); const out = []; let cur = depot;
+  while (left.length){
+    let bi = 0;
+    for (let i = 1; i < left.length; i++) if (dist(cur, left[i]) < dist(cur, left[bi])) bi = i;
+    cur = left.splice(bi, 1)[0]; out.push(cur);
+  }
+  return out;
+}
+
+function draw(){
+  const pts = [depot, ...route, depot];
+  const path = pts.map((p,i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+  const dots = route.map((s,i) => `<circle cx="${s.x}" cy="${s.y}" r="9" fill="#2e7d32"/><text x="${s.x}" y="${s.y+4}" font-size="10" text-anchor="middle" fill="#fff">${i+1}</text>`).join('');
+  document.getElementById('map').innerHTML =
+    `<path d="${path}" fill="none" stroke="#1d4e89" stroke-width="2" stroke-dasharray="4 3"/>
+     <rect x="${depot.x-8}" y="${depot.y-8}" width="16" height="16" fill="#333"/>${dots}`;
+  document.getElementById('order').innerHTML = route.map(s => `<li>${s.name}</li>`).join('');
+  const listed = length(stops), now = length(route);
+  document.getElementById('stats').textContent =
+    `Distance in this order: about ${now.toFixed(1)} km (listed order: ${listed.toFixed(1)} km). Sample figures.`;
+}
+
+document.getElementById('go').onclick = () => { route = nearestOrder(); optimised = true; draw(); };
+document.getElementById('reset').onclick = () => { route = stops.slice(); optimised = false; draw(); };
+draw();
+</script>
+</body>
+</html>
